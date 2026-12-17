@@ -1,0 +1,407 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#171b38">
+<title>Jyotish Games - OX Pro</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 20px;
+  font-family: Arial, sans-serif;
+  background: linear-gradient(135deg,#14172e,#252c59);
+  color: white;
+  text-align: center;
+}
+.container {
+  max-width: 430px;
+  margin: auto;
+}
+h1 {
+  color: #ffd166;
+  margin-bottom: 5px;
+}
+.subtitle {
+  color: #c7d2fe;
+}
+.modes {
+  display: flex;
+  gap: 10px;
+  margin: 22px 0;
+}
+button {
+  border: none;
+  border-radius: 12px;
+  padding: 13px;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.mode {
+  flex: 1;
+  background: #39416f;
+  color: white;
+}
+.mode.active {
+  background: #ffd166;
+  color: #171b38;
+}
+.scoreboard {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 9px;
+  margin-bottom: 20px;
+}
+.score {
+  background: #292f57;
+  border-radius: 13px;
+  padding: 13px 5px;
+}
+.score strong {
+  display: block;
+  font-size: 25px;
+  margin-top: 7px;
+  color: #ffd166;
+}
+.status {
+  background: #39416f;
+  padding: 14px;
+  border-radius: 12px;
+  margin-bottom: 18px;
+  font-size: 17px;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 10px;
+}
+.cell {
+  aspect-ratio: 1;
+  font-size: 45px;
+  background: #303860;
+  color: white;
+  border-radius: 15px;
+  border: 2px solid #56618f;
+}
+.cell:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.cell.x {
+  color: #55d6ff;
+}
+.cell.o {
+  color: #ffbd69;
+}
+.cell.win {
+  background: #247c66;
+}
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+.actions button {
+  flex: 1;
+}
+.newgame {
+  background: #ffd166;
+  color: #171b38;
+}
+.reset {
+  background: #e66b75;
+  color: white;
+}
+.sound {
+  margin-top: 17px;
+  background: #39416f;
+  color: white;
+}
+footer {
+  margin-top: 25px;
+  color: #aeb8df;
+  font-size: 13px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>🎮 Jyotish Games</h1>
+<p class="subtitle">OX Pro - Tic Tac Toe</p>
+
+<div class="modes">
+  <button class="mode active" id="two"
+  onclick="setMode('two')">2 Player</button>
+
+  <button class="mode" id="computer"
+  onclick="setMode('computer')">Computer</button>
+</div>
+
+<div class="scoreboard">
+  <div class="score">X Score<strong id="sx">0</strong></div>
+  <div class="score">O Score<strong id="so">0</strong></div>
+  <div class="score">Draw<strong id="sd">0</strong></div>
+</div>
+
+<div class="status" id="status">X की बारी है</div>
+
+<div class="board" id="board">
+  <button class="cell" onclick="play(0)"></button>
+  <button class="cell" onclick="play(1)"></button>
+  <button class="cell" onclick="play(2)"></button>
+  <button class="cell" onclick="play(3)"></button>
+  <button class="cell" onclick="play(4)"></button>
+  <button class="cell" onclick="play(5)"></button>
+  <button class="cell" onclick="play(6)"></button>
+  <button class="cell" onclick="play(7)"></button>
+  <button class="cell" onclick="play(8)"></button>
+</div>
+
+<div class="actions">
+  <button class="newgame" onclick="newGame()">🔄 New Game</button>
+  <button class="reset" onclick="resetScore()">Reset Score</button>
+</div>
+
+<button class="sound" id="soundBtn" onclick="toggleSound()">
+  🔊 Sound ON
+</button>
+
+<footer>
+  © 2026 Jyotish Games | Play & Enjoy
+</footer>
+
+</div>
+
+<script>
+let cells = Array(9).fill("");
+let current = "X";
+let mode = "two";
+let gameOver = false;
+let soundOn = true;
+
+let scores = {X:0, O:0, D:0};
+
+try {
+  let saved = JSON.parse(localStorage.getItem("oxScores"));
+  if(saved) {
+    scores = {...scores, ...saved};
+  }
+} catch(e) {}
+
+const winningLines = [
+ [0,1,2],[3,4,5],[6,7,8],
+ [0,3,6],[1,4,7],[2,5,8],
+ [0,4,8],[2,4,6]
+];
+
+function saveScores() {
+  try {
+    localStorage.setItem("oxScores",JSON.stringify(scores));
+  } catch(e) {}
+}
+
+function showScores() {
+  document.getElementById("sx").textContent = scores.X;
+  document.getElementById("so").textContent = scores.O;
+  document.getElementById("sd").textContent = scores.D;
+}
+
+function tone(freq) {
+  if(!soundOn) return;
+
+  try {
+    const AudioContext = window.AudioContext ||
+                         window.webkitAudioContext;
+    if(!AudioContext) return;
+
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.frequency.value = freq;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    gain.gain.setValueAtTime(0.12,ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,ctx.currentTime + 0.15
+    );
+
+    osc.start();
+    osc.stop(ctx.currentTime + 0.15);
+    osc.onended = () => ctx.close();
+  } catch(e) {}
+}
+
+function toggleSound() {
+  soundOn = !soundOn;
+  document.getElementById("soundBtn").textContent =
+    soundOn ? "🔊 Sound ON" : "🔇 Sound OFF";
+}
+
+function setMode(m) {
+  mode = m;
+  document.getElementById("two").classList.toggle(
+    "active",m === "two"
+  );
+  document.getElementById("computer").classList.toggle(
+    "active",m === "computer"
+  );
+  newGame();
+}
+
+function newGame() {
+  cells = Array(9).fill("");
+  current = "X";
+  gameOver = false;
+
+  document.getElementById("status").textContent =
+    mode === "computer"
+    ? "आप X हैं - आपकी बारी"
+    : "X की बारी है";
+
+  render();
+}
+
+function render() {
+  document.querySelectorAll(".cell").forEach((btn,i) => {
+    btn.textContent = cells[i];
+    btn.className = "cell";
+    if(cells[i]) btn.classList.add(cells[i].toLowerCase());
+    btn.disabled = gameOver || cells[i] !== "";
+  });
+}
+
+function checkWinner() {
+  for(let line of winningLines) {
+    const [a,b,c] = line;
+    if(cells[a] && cells[a] === cells[b] &&
+       cells[b] === cells[c]) {
+      return {winner:cells[a],line};
+    }
+  }
+  return null;
+}
+
+function play(i) {
+  if(gameOver || cells[i]) return;
+  if(mode === "computer" && current === "O") return;
+
+  move(i);
+
+  if(!gameOver && mode === "computer" && current === "O") {
+    setTimeout(computerMove,350);
+  }
+}
+
+function move(i) {
+  cells[i] = current;
+  tone(current === "X" ? 550 : 420);
+
+  let result = checkWinner();
+
+  if(result) {
+    gameOver = true;
+    scores[result.winner]++;
+    saveScores();
+    showScores();
+
+    result.line.forEach(index => {
+      document.querySelectorAll(".cell")[index]
+        .classList.add("win");
+    });
+
+    document.getElementById("status").textContent =
+      result.winner + " जीत गया! 🎉";
+
+    tone(750);
+    render();
+    return;
+  }
+
+  if(cells.every(c => c !== "")) {
+    gameOver = true;
+    scores.D++;
+    saveScores();
+    showScores();
+    document.getElementById("status").textContent =
+      "मैच ड्रॉ हो गया! 🤝";
+    render();
+    return;
+  }
+
+  current = current === "X" ? "O" : "X";
+
+  document.getElementById("status").textContent =
+    mode === "computer"
+    ? (current === "X" ? "आपकी बारी" : "Computer सोच रहा है...")
+    : current + " की बारी है";
+
+  render();
+}
+
+function computerMove() {
+  if(gameOver || current !== "O") return;
+
+  // पहले अपनी जीत की चाल खोजे
+  let index = findMove("O");
+
+  // फिर खिलाड़ी की जीत रोके
+  if(index === -1) index = findMove("X");
+
+  // बीच का खाना पसंद करे
+  if(index === -1 && !cells[4]) index = 4;
+
+  // फिर कोने चुने
+  if(index === -1) {
+    let corners = [0,2,6,8].filter(i => !cells[i]);
+    if(corners.length) {
+      index = corners[Math.floor(Math.random()*corners.length)];
+    }
+  }
+
+  // आखिरी में खाली जगह चुने
+  if(index === -1) {
+    let empty = cells.map((v,i) => v === "" ? i : -1)
+      .filter(i => i !== -1);
+    if(empty.length) {
+      index = empty[Math.floor(Math.random()*empty.length)];
+    }
+  }
+
+  if(index !== -1) move(index);
+}
+
+function findMove(player) {
+  for(let i=0;i<9;i++) {
+    if(cells[i] === "") {
+      cells[i] = player;
+      let win = checkWinner();
+      cells[i] = "";
+      if(win) return i;
+    }
+  }
+  return -1;
+}
+
+function resetScore() {
+  if(!confirm("क्या आप पूरा स्कोर मिटाना चाहते हैं?")) return;
+
+  scores = {X:0,O:0,D:0};
+  saveScores();
+  showScores();
+  newGame();
+}
+
+showScores();
+newGame();
+</script>
+</body>
+</html>
